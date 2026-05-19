@@ -203,4 +203,30 @@
   - Кэш игнорируется при смене iCal-ссылки, режима записи или метки.
   - Проверка после calendar cache: `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 417/417 passed.
   - Installer пересобран: `C:\Projects\autorecord\.worktrees\mvp\artifacts\installer\Autorecord-Setup-NoModels.exe`, около `80 MiB`.
-- Следующий шаг: сделать commit текущих изменений и проверить установленное приложение на сценарии “календарь временно недоступен, но запись стартует по кэшу”.
+- Выполнено:
+  - Создана Store-ветка `codex/ms-store-prep`.
+  - Для Microsoft Store выбран отдельный MSIX path, без изменения public-release поведения.
+  - Добавлен Store catalog `models/catalog.store.json`: worker executables не скачиваются после установки, `latest` URL отсутствуют.
+  - Добавлен `scripts/package-store-msix.ps1`: собирает MSIX, включает bundled GigaAM/Pyannote workers и подменяет catalog только в staging.
+  - Добавлен `docs/microsoft-store-submission.md` с Microsoft-only источниками, Store disclosure draft и оставшимися submission inputs.
+  - Собран Store MSIX: `C:\Projects\autorecord\.worktrees\mvp\artifacts\store\Autorecord-Store-1.0.1.0-x64.msix`, около `479.1 MiB`.
+  - Проверка после Store changes: `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 420/420 passed.
+- Текущие задачи:
+  - Сделать commit текущих calendar cache и Store MSIX изменений.
+  - Проверить установленное приложение на сценарии “календарь временно недоступен, но запись стартует по кэшу”.
+  - Получить Partner Center identity (`Identity Name`, `Publisher`, `PublisherDisplayName`) и пересобрать Store MSIX с реальными значениями.
+  - Подготовить публичный Privacy Policy URL и указать его в Partner Center.
+  - Отдельно подтвердить изменение UI для добавления privacy link в приложение.
+  - Прогнать Windows App Certification Kit на финальном Store MSIX.
+- Выполнено:
+  - Partner Center identity внесена в `scripts/package-store-msix.ps1`.
+  - Store display name установлен как `Стенограф`.
+  - Добавлена privacy policy: `docs/privacy-policy.md`.
+  - `README.md` теперь ссылается на privacy policy.
+  - Store MSIX пересобран и manifest проверен на identity/display name/runFullTrust.
+  - Проверка после identity/privacy changes: `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 420/420 passed.
+- Текущие задачи:
+  - Сделать commit текущих изменений.
+  - После публикации ветки использовать Privacy Policy URL: `https://github.com/zitramonio/autorecord/blob/public-release/docs/privacy-policy.md`.
+  - Прогнать Windows App Certification Kit на финальном Store MSIX.
+  - Отдельно подтвердить, добавлять ли privacy link в UI приложения.

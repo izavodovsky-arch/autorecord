@@ -5,6 +5,7 @@
 - Стек: .NET WPF, NAudio, Ical.Net, iCal/.ics-ссылка календаря, Windows Task Scheduler, GigaAM worker, Pyannote Community worker.
 - Основная ветка: `public-release`.
 - Рабочая папка основной ветки: `C:\Projects\autorecord\.worktrees\mvp`.
+- Store-prep ветка: `codex/ms-store-prep` в `C:\Projects\autorecord\.worktrees\mvp`.
 - Текущая структура:
   - `context/` — проектный контекст.
   - `README.md` — описание проекта для GitHub.
@@ -20,6 +21,8 @@
   - `tools/installer/` — source самораспаковывающегося installer stub.
   - `scripts/package-installer.ps1` — сборка installer с текущим publish без bundled моделей и workers.
   - `scripts/package-workers.ps1` — упаковка GigaAM/Pyannote workers в ZIP assets для GitHub Releases.
+  - `scripts/package-store-msix.ps1` — сборка Microsoft Store MSIX со Store catalog и bundled workers.
+  - `models/catalog.store.json` — Store-only model catalog без worker download URL.
 - Запуск:
   - основной ярлык: `C:\Projects\autorecord\Autorecord.lnk`.
   - publish exe: `C:\Projects\autorecord\.worktrees\mvp\artifacts\publish\Autorecord\Autorecord.App.exe`.
@@ -37,6 +40,22 @@
   - при выборе `C:\Program Files` сразу показывает `C:\Program Files\Autorecord`, устанавливает туда и запрашивает UAC для защищённых путей.
   - актуальный setup пересобран после удаления bundled models/workers; `artifacts\installer\staging\models` пустой, `artifacts\installer\staging\app\workers` отсутствует.
   - GitHub Release `v1.0.1` содержит текущий `Autorecord-Setup-NoModels.exe` и worker ZIP assets.
+- Microsoft Store package:
+  - формат: MSIX.
+  - текущий артефакт: `C:\Projects\autorecord\.worktrees\mvp\artifacts\store\Autorecord-Store-1.0.1.0-x64.msix`, около `479.1 MiB`.
+  - Partner Center identity:
+    - `Package/Identity/Name`: `Zitramonio.28872D036D604`;
+    - `Package/Identity/Publisher`: `CN=FBE13DD2-2A26-4B36-B9A1-8B674B7465E5`;
+    - `Package/Properties/PublisherDisplayName`: `Zitramonio`.
+  - Store display name: `Стенограф`.
+  - Store build подменяет `models\catalog.json` на `models\catalog.store.json` только внутри MSIX staging.
+  - Store build включает bundled workers:
+    - `workers\gigaam\worker.exe`;
+    - `workers\pyannote-community\worker.exe`.
+  - Store build скачивает после установки только model weights: GigaAM checkpoint/tokenizer и Pyannote Community-1 snapshot через Hugging Face token.
+  - Privacy policy: `docs\privacy-policy.md`.
+  - Candidate Privacy Policy URL после merge/push: `https://github.com/zitramonio/autorecord/blob/public-release/docs/privacy-policy.md`.
+  - Для финальной проверки нужен WACK-прогон.
 - Модели:
   - ASR по умолчанию: `gigaam-v3-ru-quality` (`GigaAM v3`), скачивается пользователем после установки.
   - Диаризация: `pyannote-community-1`, скачивается пользователем через Hugging Face.

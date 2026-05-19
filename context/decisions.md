@@ -143,3 +143,18 @@
 
 - 2026-05-19: Сохранять последний успешно скачанный календарь локально и использовать его при временном сбое сети.
   - Причина: кратковременная недоступность iCal-сервера не должна мешать автозапуску записи в момент начала встречи, если событие уже было успешно получено раньше.
+
+- 2026-05-19: Для Microsoft Store версии использовать отдельный MSIX package path, а не дорабатывать public EXE installer silent mode.
+  - Причина: официальная документация Microsoft подтверждает, что MSIX является нативным Store-путём и Store переподписывает submitted MSIX, тогда как EXE/MSI требуют silent install, versioned HTTPS URL и Authenticode signatures для installer и всех PE-файлов.
+
+- 2026-05-19: Store-версия должна использовать отдельный `models/catalog.store.json`, а `models/catalog.json` оставить для public-release.
+  - Причина: пользователь запретил менять функциональность `public-release` без отдельного подтверждения; Store-каталог позволяет убрать post-install скачивание worker.exe только в Store staging.
+
+- 2026-05-19: Для Store-сборки включать GigaAM/Pyannote worker executables внутрь MSIX и скачивать после установки только веса моделей.
+  - Причина: это снижает риск Store-сертификации по скачиванию и запуску exe после установки, сохраняя public-release механизм GitHub Release worker assets без изменений.
+
+- 2026-05-19: Для Store package использовать Partner Center identity `Zitramonio.28872D036D604` / `CN=FBE13DD2-2A26-4B36-B9A1-8B674B7465E5` и display name `Стенограф`.
+  - Причина: эти значения назначены Partner Center и должны совпадать с `AppxManifest.xml` финального MSIX.
+
+- 2026-05-19: Privacy Policy хранить в репозитории как `docs/privacy-policy.md` и использовать GitHub URL после публикации.
+  - Причина: отдельного публичного сайта/URL пока нет, а Partner Center требует публичную privacy policy для Store submission.

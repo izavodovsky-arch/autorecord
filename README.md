@@ -57,6 +57,7 @@ Autorecord - Windows-приложение для автоматической з
 - [План реализации локальной транскрибации v2](https://github.com/zitramonio/autorecord/blob/public-release/docs/superpowers/plans/2026-05-07-autorecord-v2-transcription.md)
 - [Дизайн установки моделей](https://github.com/zitramonio/autorecord/blob/public-release/docs/superpowers/specs/2026-05-08-model-install-flow-design.md)
 - [Инструкция по установке Pyannote Community-1](https://github.com/zitramonio/autorecord/blob/public-release/docs/huggingface-pyannote-install.md)
+- [Политика конфиденциальности](https://github.com/zitramonio/autorecord/blob/public-release/docs/privacy-policy.md)
 
 ## Статус
 

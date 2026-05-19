@@ -449,3 +449,62 @@
 - С чего продолжать:
   - Сделать commit текущих изменений.
   - Проверить установленное приложение: успешное обновление календаря создаёт кэш, временный сбой календаря не мешает старту записи по кэшированному событию.
+
+## Sync 2026-05-19
+
+- Текущее состояние Store-ветки:
+  - Создана ветка `codex/ms-store-prep` в `C:\Projects\autorecord\.worktrees\mvp`.
+  - Цель: подготовка отдельной Microsoft Store версии без изменения поведения `public-release`.
+- Последнее изменение:
+  - Добавлен отдельный Store-каталог `models/catalog.store.json`.
+  - Store-каталог не содержит `download.worker` URL и не использует `releases/latest/download`; worker-компоненты должны быть bundled в Store-пакет.
+  - Добавлен `scripts/package-store-msix.ps1`:
+    - публикует self-contained `win-x64` build;
+    - подменяет catalog только в MSIX staging;
+    - включает `workers/gigaam/worker.exe` и `workers/pyannote-community/worker.exe`;
+    - собирает MSIX через Windows SDK `MakeAppx.exe`.
+  - Добавлен `docs/microsoft-store-submission.md` с проверенными Microsoft-ссылками, Store disclosure draft и списком оставшихся Partner Center inputs.
+  - Добавлены guardrail tests:
+    - Store catalog не скачивает worker executables;
+    - Store catalog не использует `latest`;
+    - Store MSIX packaging script использует Store catalog и bundled workers.
+- Проверка:
+  - Targeted tests `ModelCatalogTests|PublicReleaseInstallerTests` — 33/33 passed.
+  - `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 420/420 passed.
+  - `scripts\package-store-msix.ps1` успешно собрал:
+    - `C:\Projects\autorecord\.worktrees\mvp\artifacts\store\Autorecord-Store-1.0.1.0-x64.msix`;
+    - размер около `479.1 MiB`.
+  - Проверено содержимое MSIX:
+    - есть `Autorecord.App.exe`;
+    - есть `models/catalog.json`;
+    - есть `workers/gigaam/worker.exe`;
+    - есть `workers/pyannote-community/worker.exe`;
+    - catalog внутри MSIX не содержит `latest` и worker ZIP URL.
+- Ограничение:
+  - WACK не прогонялся: `appcert.exe /?` не завершился за 30 секунд; финальный прогон нужен после подстановки реальной Partner Center identity/подписи.
+- С чего продолжать:
+  - Получить из Partner Center `Identity Name`, `Publisher`, `PublisherDisplayName`.
+  - Подготовить публичный Privacy Policy URL.
+  - Решить отдельным подтверждением, добавлять ли privacy link в UI.
+  - Пересобрать Store MSIX с реальной identity и прогнать Windows App Certification Kit.
+
+## Sync 2026-05-19
+
+- Последнее изменение:
+  - Partner Center identity внесена в Store packaging script:
+    - `Package/Identity/Name`: `Zitramonio.28872D036D604`;
+    - `Package/Identity/Publisher`: `CN=FBE13DD2-2A26-4B36-B9A1-8B674B7465E5`;
+    - `Package/Properties/PublisherDisplayName`: `Zitramonio`;
+    - Store display name: `Стенограф`.
+  - Добавлена privacy policy: `docs/privacy-policy.md`.
+  - В `README.md` добавлена ссылка на privacy policy.
+  - `docs/microsoft-store-submission.md` обновлён: identity больше не считается missing input; candidate Privacy Policy URL после merge:
+    - `https://github.com/zitramonio/autorecord/blob/public-release/docs/privacy-policy.md`.
+- Проверка:
+  - Store MSIX пересобран: `C:\Projects\autorecord\.worktrees\mvp\artifacts\store\Autorecord-Store-1.0.1.0-x64.msix`.
+  - Manifest внутри MSIX содержит правильные `Name`, `Publisher`, `PublisherDisplayName`, `Стенограф` и `runFullTrust`.
+  - `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 420/420 passed.
+- С чего продолжать:
+  - После merge/push использовать GitHub URL privacy policy в Partner Center.
+  - Прогнать Windows App Certification Kit на финальном MSIX.
+  - Отдельно подтвердить, добавлять ли privacy link в UI приложения.

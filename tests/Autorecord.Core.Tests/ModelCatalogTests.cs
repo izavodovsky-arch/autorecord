@@ -242,6 +242,29 @@ public sealed class ModelCatalogTests
     }
 
     [Fact]
+    public async Task StoreCatalogDoesNotDownloadWorkerExecutables()
+    {
+        var path = Path.Combine(FindRepositoryRoot(), "models", "catalog.store.json");
+
+        var catalog = await ModelCatalog.LoadAsync(path, CancellationToken.None);
+        var gigaam = catalog.GetRequired("gigaam-v3-ru-quality");
+        var pyannote = catalog.GetRequired("pyannote-community-1");
+
+        Assert.Null(gigaam.Download.Worker);
+        Assert.Null(pyannote.Download.Worker);
+    }
+
+    [Fact]
+    public void StoreCatalogDoesNotUseGitHubLatestUrls()
+    {
+        var path = Path.Combine(FindRepositoryRoot(), "models", "catalog.store.json");
+        var json = File.ReadAllText(path);
+
+        Assert.DoesNotContain("releases/latest", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("latest/download", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task BundledCatalogContainsReleaseModels()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "models", "catalog.json");
@@ -293,5 +316,21 @@ public sealed class ModelCatalogTests
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, json);
         return path;
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Autorecord.sln")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root.");
     }
 }
