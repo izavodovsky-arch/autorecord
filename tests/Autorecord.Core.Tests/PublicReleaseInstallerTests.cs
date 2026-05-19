@@ -106,6 +106,23 @@ public sealed class PublicReleaseInstallerTests
         Assert.Contains("autorecord-worker-pyannote-community-win-x64.zip", catalog, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void StoreMsixPackagingUsesStoreCatalogAndBundlesWorkers()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var script = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "package-store-msix.ps1"));
+
+        Assert.Contains("models\\catalog.store.json", script, StringComparison.Ordinal);
+        Assert.Contains("workers\\gigaam", script, StringComparison.Ordinal);
+        Assert.Contains("workers\\pyannote-community", script, StringComparison.Ordinal);
+        Assert.Contains("makeappx.exe", script, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("runFullTrust", script, StringComparison.Ordinal);
+        Assert.Contains("Zitramonio.28872D036D604", script, StringComparison.Ordinal);
+        Assert.Contains("CN=FBE13DD2-2A26-4B36-B9A1-8B674B7465E5", script, StringComparison.Ordinal);
+        Assert.Contains("[char]0x0421", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("Autorecord-Setup-NoModels.exe", script, StringComparison.Ordinal);
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
