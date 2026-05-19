@@ -7,18 +7,51 @@ namespace Autorecord.Core.Calendar;
 public sealed class CalendarSyncService
 {
     private readonly HttpClient _httpClient;
+    private readonly int _maxDownloadAttempts;
+    private readonly Func<int, CancellationToken, Task> _delayAsync;
 
-    public CalendarSyncService(HttpClient httpClient)
+    public CalendarSyncService(
+        HttpClient httpClient,
+        int maxDownloadAttempts = 3,
+        Func<int, CancellationToken, Task>? delayAsync = null)
     {
         _httpClient = httpClient;
+        _maxDownloadAttempts = maxDownloadAttempts < 1
+            ? throw new ArgumentOutOfRangeException(nameof(maxDownloadAttempts))
+            : maxDownloadAttempts;
+        _delayAsync = delayAsync ?? DefaultDelayAsync;
     }
 
     public async Task<IReadOnlyList<CalendarEvent>> DownloadAsync(AppSettings settings, CancellationToken cancellationToken)
     {
-        using var response = await _httpClient.GetAsync(settings.CalendarUrl, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        var ics = await response.Content.ReadAsStringAsync(cancellationToken);
-        return ParseEvents(ics, settings).ToList();
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var response = await _httpClient.GetAsync(settings.CalendarUrl, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                var ics = await response.Content.ReadAsStringAsync(cancellationToken);
+                return ParseEvents(ics, settings).ToList();
+            }
+            catch (HttpRequestException) when (attempt < _maxDownloadAttempts)
+            {
+                await _delayAsync(attempt, cancellationToken);
+            }
+        }
+    }
+
+    public static string FormatDownloadError(Exception exception)
+    {
+        var messages = new List<string>();
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (!string.IsNullOrWhiteSpace(current.Message))
+            {
+                messages.Add(current.Message);
+            }
+        }
+
+        return string.Join(" Подробности: ", messages.Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
     public static IEnumerable<CalendarEvent> ParseEvents(string ics, AppSettings settings)
@@ -66,5 +99,10 @@ public sealed class CalendarSyncService
         }
 
         return new DateTimeOffset(localTime, TimeZoneInfo.Local.GetUtcOffset(localTime));
+    }
+
+    private static Task DefaultDelayAsync(int attempt, CancellationToken cancellationToken)
+    {
+        return Task.Delay(TimeSpan.FromSeconds(attempt), cancellationToken);
     }
 }

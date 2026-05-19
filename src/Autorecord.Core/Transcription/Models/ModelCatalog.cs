@@ -73,6 +73,13 @@ public sealed class ModelCatalog
 
             RequireKeyString(model.Install.TargetFolder, nameof(ModelInstallInfo.TargetFolder));
             ValidateRequiredFiles(model.Install.RequiredFiles);
+            if (model.Download.Worker is not null)
+            {
+                RequireKeyString(model.Download.Worker.Url, nameof(WorkerDownloadInfo.Url));
+                RequireKeyString(model.Download.Worker.ArchiveType, nameof(WorkerDownloadInfo.ArchiveType));
+                RequireKeyString(model.Download.Worker.TargetFolder, nameof(WorkerDownloadInfo.TargetFolder));
+                ValidateRequiredFiles(model.Download.Worker.RequiredFiles);
+            }
 
             if (!ids.Add(model.Id))
             {

@@ -181,4 +181,26 @@
   - Добавлен regression test на stage list без диаризации.
   - Fresh publish и public installer пересобраны: `C:\Projects\autorecord\.worktrees\mvp\artifacts\installer\Autorecord-Setup-WithModels.exe`.
   - Полная проверка после UI-фикса этапов: `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 407/407 passed.
-- Следующий шаг: установить через `Autorecord-Public-Setup.lnk`, проверить first-run `Позже` -> modal warning, две отдельные кнопки скачивания, сценарий `только GigaAM` -> транскрибация единым текстом без `Speaker 1` и без этапа `Диаризация`, и сценарий `только Pyannote` -> modal warning о необходимости скачать модель транскрибации.
+- Выполнено:
+  - Оба worker-компонента вынесены из installer и publish payload.
+  - В каталог моделей добавлены URL/SHA256 worker ZIP из GitHub Releases.
+  - Скачивание модели теперь автоматически скачивает и устанавливает нужный worker без изменения UI.
+  - Если модель установлена без worker, она считается `NotInstalled`, чтобы обычная кнопка скачивания восстановила полный runtime.
+  - Добавлен `scripts\package-workers.ps1` для сборки worker ZIP assets.
+  - Worker assets загружены в GitHub Release `v1.0.1`.
+  - `Autorecord-Setup-NoModels.exe` в GitHub Release `v1.0.1` заменён на свежий setup без воркеров, размер около `80 MiB`.
+  - Проверка после выноса воркеров: `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 412/412 passed.
+- Выполнено:
+  - Проверена ошибка календаря `The SSL connection could not be established...`: текущая iCal-ссылка открывается успешно, сертификат валиден, .NET `HttpClient` получает календарь.
+  - В `CalendarSyncService` добавлен retry при временных `HttpRequestException`.
+  - Ошибка календаря теперь показывает inner exception через `FormatDownloadError`.
+  - Полная проверка после календарного фикса: `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 414/414 passed.
+- Выполнено:
+  - Добавлен локальный кэш событий календаря.
+  - После успешной синхронизации события сохраняются в `%LOCALAPPDATA%\Autorecord\calendar-events-cache.json`.
+  - При старте кэш загружается до polling loop расписания.
+  - При временном сбое календаря текущие события не очищаются, запись продолжает стартовать по последнему успешному календарю.
+  - Кэш игнорируется при смене iCal-ссылки, режима записи или метки.
+  - Проверка после calendar cache: `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 417/417 passed.
+  - Installer пересобран: `C:\Projects\autorecord\.worktrees\mvp\artifacts\installer\Autorecord-Setup-NoModels.exe`, около `80 MiB`.
+- Следующий шаг: сделать commit текущих изменений и проверить установленное приложение на сценарии “календарь временно недоступен, но запись стартует по кэшу”.

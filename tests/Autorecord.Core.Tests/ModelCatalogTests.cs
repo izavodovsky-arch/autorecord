@@ -220,6 +220,28 @@ public sealed class ModelCatalogTests
     }
 
     [Fact]
+    public async Task BundledCatalogConfiguresDownloadableWorkersForPublicReleaseModels()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "models", "catalog.json");
+
+        var catalog = await ModelCatalog.LoadAsync(path, CancellationToken.None);
+        var gigaam = catalog.GetRequired("gigaam-v3-ru-quality");
+        var pyannote = catalog.GetRequired("pyannote-community-1");
+
+        Assert.NotNull(gigaam.Download.Worker);
+        Assert.Equal("GigaAM", gigaam.Download.Worker.TargetFolder);
+        Assert.Equal("zip", gigaam.Download.Worker.ArchiveType);
+        Assert.Contains("github.com/zitramonio/autorecord/releases", gigaam.Download.Worker.Url, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("worker.exe", gigaam.Download.Worker.RequiredFiles);
+
+        Assert.NotNull(pyannote.Download.Worker);
+        Assert.Equal("PyannoteCommunity", pyannote.Download.Worker.TargetFolder);
+        Assert.Equal("zip", pyannote.Download.Worker.ArchiveType);
+        Assert.Contains("github.com/zitramonio/autorecord/releases", pyannote.Download.Worker.Url, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("worker.exe", pyannote.Download.Worker.RequiredFiles);
+    }
+
+    [Fact]
     public async Task BundledCatalogContainsReleaseModels()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "models", "catalog.json");

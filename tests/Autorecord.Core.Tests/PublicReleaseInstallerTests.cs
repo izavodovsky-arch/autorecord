@@ -7,11 +7,16 @@ public sealed class PublicReleaseInstallerTests
     {
         var repositoryRoot = FindRepositoryRoot();
         var script = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "package-installer.ps1"));
+        var publishScript = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "publish.ps1"));
         var source = File.ReadAllText(Path.Combine(repositoryRoot, "tools", "installer", "AutorecordInstaller.cs"));
 
         Assert.DoesNotContain("gigaam-v3-ru-quality", script, StringComparison.Ordinal);
         Assert.DoesNotContain("pyannote-community-1", script, StringComparison.Ordinal);
         Assert.DoesNotContain("pytorch_model.bin", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("artifacts\\vendor\\gigaam-worker", publishScript, StringComparison.Ordinal);
+        Assert.DoesNotContain("artifacts\\vendor\\pyannote-community-worker", publishScript, StringComparison.Ordinal);
+        Assert.DoesNotContain("workers\\gigaam", publishScript, StringComparison.Ordinal);
+        Assert.DoesNotContain("workers\\pyannote-community", publishScript, StringComparison.Ordinal);
         Assert.DoesNotContain("new ModelInfo(", source, StringComparison.Ordinal);
         Assert.Contains("GigaAM v3 не входит в установщик", source, StringComparison.Ordinal);
         Assert.Contains("Autorecord-Setup-NoModels.exe", script, StringComparison.Ordinal);
@@ -74,6 +79,31 @@ public sealed class PublicReleaseInstallerTests
 
         Assert.Contains("/target:winexe", script, StringComparison.Ordinal);
         Assert.DoesNotContain("/target:exe", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PublishScriptCleansOutputSoOldBundledWorkersCannotLeakIntoInstaller()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var script = File.ReadAllText(Path.Combine(repositoryRoot, "scripts", "publish.ps1"));
+
+        Assert.Contains("Remove-Item $output -Recurse -Force", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WorkerPackagingScriptBuildsGitHubReleaseAssetsReferencedByCatalog()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var scriptPath = Path.Combine(repositoryRoot, "scripts", "package-workers.ps1");
+        var script = File.ReadAllText(scriptPath);
+        var catalog = File.ReadAllText(Path.Combine(repositoryRoot, "models", "catalog.json"));
+
+        Assert.Contains("autorecord-worker-gigaam-win-x64.zip", script, StringComparison.Ordinal);
+        Assert.Contains("autorecord-worker-pyannote-community-win-x64.zip", script, StringComparison.Ordinal);
+        Assert.Contains("artifacts\\vendor\\gigaam-worker", script, StringComparison.Ordinal);
+        Assert.Contains("artifacts\\vendor\\pyannote-community-worker", script, StringComparison.Ordinal);
+        Assert.Contains("autorecord-worker-gigaam-win-x64.zip", catalog, StringComparison.Ordinal);
+        Assert.Contains("autorecord-worker-pyannote-community-win-x64.zip", catalog, StringComparison.Ordinal);
     }
 
     private static string FindRepositoryRoot()

@@ -10,4 +10,5 @@ public sealed record ModelDownloadInfo
     public bool RequiresAuthorization { get; init; }
     public string? ArchiveType { get; init; }
     public string? Sha256 { get; init; }
+    public WorkerDownloadInfo? Worker { get; init; }
 }

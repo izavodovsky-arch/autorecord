@@ -18,7 +18,8 @@
   - `tools/gigaam-worker/` — локальный worker для GigaAM.
   - `tools/pyannote-community-worker/` — локальный worker для Pyannote Community-1.
   - `tools/installer/` — source самораспаковывающегося installer stub.
-  - `scripts/package-installer.ps1` — сборка installer с текущим publish без bundled моделей.
+  - `scripts/package-installer.ps1` — сборка installer с текущим publish без bundled моделей и workers.
+  - `scripts/package-workers.ps1` — упаковка GigaAM/Pyannote workers в ZIP assets для GitHub Releases.
 - Запуск:
   - основной ярлык: `C:\Projects\autorecord\Autorecord.lnk`.
   - publish exe: `C:\Projects\autorecord\.worktrees\mvp\artifacts\publish\Autorecord\Autorecord.App.exe`.
@@ -28,17 +29,22 @@
   - техническая дорожка системного звука: `*.system.wav`;
   - автотранскрибация пока использует основной combined MP3 и публичную ASR-модель `GigaAM v3`.
 - Installer:
-  - setup exe: `C:\Projects\autorecord\.worktrees\mvp\artifacts\installer\Autorecord-Setup-WithModels.exe`.
+  - setup exe: `C:\Projects\autorecord\.worktrees\mvp\artifacts\installer\Autorecord-Setup-NoModels.exe`.
   - public setup shortcut: `C:\Projects\autorecord\Autorecord-Public-Setup.lnk` points to the current setup.
-  - не включает модели: `gigaam-v3-ru-quality` и `pyannote-community-1` скачиваются пользователем после установки.
+  - не включает модели и heavy workers: `gigaam-v3-ru-quality`, `pyannote-community-1`, GigaAM worker и Pyannote Community worker скачиваются пользователем после установки.
   - WinForms wizard без console window: лицензия, папка установки, progress, финальный экран с `Открыть Autorecord`.
-  - self-contained one-file `.exe`; текущий размер около `461.2 MiB`.
+  - self-contained one-file `.exe`; текущий размер около `80 MiB`.
   - при выборе `C:\Program Files` сразу показывает `C:\Program Files\Autorecord`, устанавливает туда и запрашивает UAC для защищённых путей.
-  - актуальный setup пересобран после удаления bundled GigaAM; `artifacts\installer\staging\models` пустой.
+  - актуальный setup пересобран после удаления bundled models/workers; `artifacts\installer\staging\models` пустой, `artifacts\installer\staging\app\workers` отсутствует.
+  - GitHub Release `v1.0.1` содержит текущий `Autorecord-Setup-NoModels.exe` и worker ZIP assets.
 - Модели:
   - ASR по умолчанию: `gigaam-v3-ru-quality` (`GigaAM v3`), скачивается пользователем после установки.
   - Диаризация: `pyannote-community-1`, скачивается пользователем через Hugging Face.
   - Parakeet убран из публичного каталога и не предлагается пользователю.
+  - При скачивании модели приложение сначала автоматически скачивает нужный worker:
+    - `autorecord-worker-gigaam-win-x64.zip` из GitHub Releases в `%LOCALAPPDATA%\Autorecord\Workers\GigaAM`;
+    - `autorecord-worker-pyannote-community-win-x64.zip` из GitHub Releases в `%LOCALAPPDATA%\Autorecord\Workers\PyannoteCommunity`.
+  - Если модель установлена, но worker отсутствует, UI считает модель `NotInstalled`, чтобы обычная кнопка скачивания восстановила недостающий runtime.
 - Поведение транскрибации при отсутствующих моделях:
   - без GigaAM v3 транскрибация не запускается и показывает modal warning `Для транскрибации нужно скачать модель транскрибации.`;
   - без `pyannote-community-1` транскрибация запускается без разделения на спикеров;
@@ -54,6 +60,9 @@
   - стартовый размер окна `760x720`, минимальный размер `640x520`, окно можно уменьшать/увеличивать;
   - вкладка `Запись` имеет вертикальный scroll для маленького размера окна;
   - календарный автостарт можно отключить без удаления iCal-ссылки;
+  - календарная синхронизация повторяет временные HTTP/SSL-сбои и показывает inner exception в статусе ошибки;
+  - последний успешно скачанный календарь кэшируется в `%LOCALAPPDATA%\Autorecord\calendar-events-cache.json` и загружается при старте до проверки расписания;
+  - при временной ошибке обновления календаря приложение продолжает использовать последний успешный список событий; кэш игнорируется после смены iCal-ссылки, режима записи или метки.
   - автоостановку по тишине можно отключить;
   - timeout бездействия в stop prompt настраивается пользователем;
   - всплывающие уведомления можно отключить.

@@ -383,3 +383,69 @@
 - С чего продолжать:
   - Установить через `C:\Projects\autorecord\Autorecord-Public-Setup.lnk`.
   - Проверить сценарий `только GigaAM`: карточка текущей транскрибации не должна показывать этап `Диаризация`.
+
+## Sync 2026-05-15
+
+- Последнее изменение:
+  - Оба тяжелых worker-компонента вынесены из public installer:
+    - GigaAM worker больше не копируется в `publish\workers\gigaam`;
+    - Pyannote Community worker больше не копируется в `publish\workers\pyannote-community`;
+    - `scripts\publish.ps1` очищает publish-папку перед сборкой, чтобы старые worker-файлы не попали в payload.
+  - В `models\catalog.json` добавлены `download.worker` metadata для GigaAM v3 и Pyannote Community-1:
+    - URL ведут на GitHub Releases `releases/latest/download/...`;
+    - указаны `targetFolder`, `requiredFiles` и SHA256 worker ZIP.
+  - При скачивании модели приложение теперь прозрачно скачивает и устанавливает нужный worker в `%LOCALAPPDATA%\Autorecord\Workers`, без новых действий в UI.
+  - Если модель установлена, но её worker отсутствует, модель считается `NotInstalled`, чтобы пользователь мог нажать обычную кнопку скачивания модели и восстановить недостающий компонент.
+  - Добавлен `scripts\package-workers.ps1` для сборки release assets:
+    - `autorecord-worker-gigaam-win-x64.zip`;
+    - `autorecord-worker-pyannote-community-win-x64.zip`.
+  - GitHub Release `v1.0.1` обновлён:
+    - `Autorecord-Setup-NoModels.exe` заменён на новый setup без воркеров, размер около `80 MiB`;
+    - добавлены worker assets: GigaAM около `156.5 MiB`, Pyannote около `224.3 MiB`.
+- Проверка:
+  - `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 412/412 passed.
+  - `scripts\package-installer.ps1` — успешно, installer `C:\Projects\autorecord\.worktrees\mvp\artifacts\installer\Autorecord-Setup-NoModels.exe`, размер около `80 MiB`.
+  - Проверено: `artifacts\publish\Autorecord\workers` и `artifacts\installer\staging\app\workers` отсутствуют.
+  - GitHub worker URLs отвечают `200`, release assets видны в `v1.0.1`.
+- С чего продолжать:
+  - Commit текущих изменений.
+  - Установить свежий `Autorecord-Setup-NoModels.exe` из GitHub Release или локального installer и проверить сценарий fresh install: кнопка скачивания GigaAM скачивает worker + модель, затем транскрибация запускается.
+
+## Sync 2026-05-19
+
+- Последнее изменение:
+  - Разобрана ошибка календаря `The SSL connection could not be established, see inner exception`.
+  - Сохранённая iCal-ссылка проверена локально:
+    - PowerShell `Invoke-WebRequest` получает HTTP 200 и `BEGIN:VCALENDAR`;
+    - .NET `HttpClient` получает HTTP 200;
+    - TLS к `calendar.360.yandex.ru` проходит без ошибок цепочки сертификатов.
+  - Вывод: ошибка похожа на временный SSL/сетевой сбой, а не на неверную ссылку или постоянную проблему сертификата.
+  - `CalendarSyncService` теперь повторяет скачивание календаря при `HttpRequestException`.
+  - Статус `Ошибка календаря` теперь использует `CalendarSyncService.FormatDownloadError(ex)` и включает inner exception, чтобы видеть реальную причину сбоя.
+- Проверка:
+  - Targeted calendar tests — 2/2 passed.
+  - `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 414/414 passed.
+  - Installer не пересобран: `scripts\package-installer.ps1` остановился, потому что был запущен `Autorecord.App`.
+- С чего продолжать:
+  - Закрыть Autorecord.
+  - Пересобрать installer `scripts\package-installer.ps1`.
+  - После проверки сделать commit текущих изменений.
+
+## Sync 2026-05-19
+
+- Последнее изменение:
+  - Добавлен локальный кэш событий календаря `CalendarEventCacheService`.
+  - После успешного скачивания календаря приложение сохраняет события в `%LOCALAPPDATA%\Autorecord\calendar-events-cache.json`.
+  - При старте приложения кэш загружается до запуска polling loop расписания, чтобы запись могла стартовать по последнему успешному календарю даже при временном сетевом сбое.
+  - При ошибке обновления календаря текущий список событий не очищается; приложение продолжает использовать последний успешно загруженный список.
+  - Кэш привязан к текущей iCal-ссылке, режиму записи и метке, чтобы после смены настроек не запускаться по старым событиям.
+  - При смене календарных настроек in-memory список событий очищается до следующего успешного обновления/совпадающего кэша.
+- Проверка:
+  - Targeted tests `CalendarEventCacheServiceTests|CalendarSyncServiceTests` — 10/10 passed.
+  - `C:\Users\User\.dotnet\dotnet.exe test Autorecord.sln` — 417/417 passed.
+  - `scripts\package-installer.ps1` — успешно.
+  - Актуальный installer: `C:\Projects\autorecord\.worktrees\mvp\artifacts\installer\Autorecord-Setup-NoModels.exe`, около `80 MiB`.
+  - Проверено: `workers` не попали в publish/staging.
+- С чего продолжать:
+  - Сделать commit текущих изменений.
+  - Проверить установленное приложение: успешное обновление календаря создаёт кэш, временный сбой календаря не мешает старту записи по кэшированному событию.

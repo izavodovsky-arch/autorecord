@@ -15,7 +15,16 @@
         "segmentationUrl": null,
         "embeddingUrl": "https://cdn.chatwm.opensmodel.sberdevices.ru/GigaAM/v3_e2e_rnnt_tokenizer.model",
         "archiveType": null,
-        "sha256": null
+        "sha256": null,
+        "worker": {
+          "url": "https://github.com/zitramonio/autorecord/releases/latest/download/autorecord-worker-gigaam-win-x64.zip",
+          "archiveType": "zip",
+          "sha256": "10079505e13c6b5cd003a8e7f65ae834dd6ed4e61a279ed7a8447bf0951a0758",
+          "targetFolder": "GigaAM",
+          "requiredFiles": [
+            "worker.exe"
+          ]
+        }
       },
       "install": {
         "targetFolder": "gigaam-v3-ru-quality",
@@ -48,7 +57,16 @@
         "huggingFaceRevision": "main",
         "requiresAuthorization": true,
         "archiveType": null,
-        "sha256": null
+        "sha256": null,
+        "worker": {
+          "url": "https://github.com/zitramonio/autorecord/releases/latest/download/autorecord-worker-pyannote-community-win-x64.zip",
+          "archiveType": "zip",
+          "sha256": "df10bdae38ae271486acf75bbcc84f79085377d32a333e4ee1040277b9030ebb",
+          "targetFolder": "PyannoteCommunity",
+          "requiredFiles": [
+            "worker.exe"
+          ]
+        }
       },
       "install": {
         "targetFolder": "pyannote-community-1",

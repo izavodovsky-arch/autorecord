@@ -6,6 +6,61 @@ namespace Autorecord.Core.Tests;
 public sealed class CalendarSyncServiceTests
 {
     [Fact]
+    public async Task DownloadAsyncRetriesTransientHttpRequestException()
+    {
+        var attempts = 0;
+        using var httpClient = new HttpClient(new FakeHttpMessageHandler(_ =>
+        {
+            attempts++;
+            if (attempts == 1)
+            {
+                throw new HttpRequestException(
+                    "The SSL connection could not be established, see inner exception.",
+                    new IOException("The response ended prematurely."));
+            }
+
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+SUMMARY:Retry call
+DTSTART:20260506T150000Z
+DTEND:20260506T160000Z
+END:VEVENT
+END:VCALENDAR
+""")
+            };
+        }));
+        var service = new CalendarSyncService(
+            httpClient,
+            maxDownloadAttempts: 2,
+            delayAsync: (_, _) => Task.CompletedTask);
+
+        var events = await service.DownloadAsync(
+            new AppSettings { CalendarUrl = "https://example.com/calendar.ics" },
+            CancellationToken.None);
+
+        Assert.Equal(2, attempts);
+        Assert.Single(events);
+        Assert.Equal("Retry call", events[0].Title);
+    }
+
+    [Fact]
+    public void FormatDownloadErrorIncludesInnerExceptionDetails()
+    {
+        var error = new HttpRequestException(
+            "The SSL connection could not be established, see inner exception.",
+            new IOException("The response ended prematurely."));
+
+        var message = CalendarSyncService.FormatDownloadError(error);
+
+        Assert.Contains("SSL", message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("The response ended prematurely", message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void ParseIgnoresAllDayEvents()
     {
         var ics = """
@@ -106,5 +161,16 @@ END:VCALENDAR
         Assert.Equal(new DateTime(2026, 5, 6, 15, 0, 0), events[0].StartsAt.LocalDateTime);
         Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 5, 6, 15, 0, 0)), events[0].StartsAt.Offset);
         Assert.Equal(new DateTime(2026, 5, 6, 16, 0, 0), events[0].EndsAt.LocalDateTime);
+    }
+
+    private sealed class FakeHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(responseFactory(request));
+        }
     }
 }

@@ -32,6 +32,7 @@ public partial class App : System.Windows.Application
     private DateTimeOffset _appStartedAt;
     private SettingsStore? _settingsStore;
     private CalendarSyncService? _calendarSyncService;
+    private CalendarEventCacheService? _calendarEventCacheService;
     private RecordingCoordinator? _recordingCoordinator;
     private StartupManager? _startupManager;
     private HttpClient? _httpClient;
@@ -43,6 +44,7 @@ public partial class App : System.Windows.Application
     private ModelManager? _modelManager;
     private ModelDownloadService? _modelDownloadService;
     private ModelInstallService? _modelInstallService;
+    private WorkerInstallService? _workerInstallService;
     private CancellationTokenSource? _modelDownloadCancellation;
     private TranscriptionJobRepository? _transcriptionJobRepository;
     private TranscriptionQueue? _transcriptionQueue;
@@ -60,6 +62,7 @@ public partial class App : System.Windows.Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         _appStartedAt = DateTimeOffset.Now;
         _settingsStore = new SettingsStore(GetSettingsPath());
+        _calendarEventCacheService = new CalendarEventCacheService(GetAppDataPath("calendar-events-cache.json"));
         _httpClient = new HttpClient();
         _calendarSyncService = new CalendarSyncService(_httpClient);
         _startupManager = new StartupManager();
@@ -98,6 +101,7 @@ public partial class App : System.Windows.Application
             _mainWindow.SetStatus("Настройки загружены.");
             _ = ApplyRecorderReadinessAsync(_settings, _shutdown.Token);
             _ = RecoverPendingRecordingsAsync(_settings.OutputFolder, _shutdown.Token);
+            await LoadCachedCalendarEventsAsync(_settings, _shutdown.Token);
         }
         catch (Exception ex)
         {
@@ -322,8 +326,17 @@ public partial class App : System.Windows.Application
                 _startupManager.SetEnabled(false, "");
             }
 
+            var calendarSettingsChanged = !SameCalendarCacheSettings(_settings, settings);
             await _settingsStore.SaveAsync(settings, cancellationToken);
             SetCurrentSettings(settings);
+            if (calendarSettingsChanged)
+            {
+                lock (_eventsGate)
+                {
+                    _events = [];
+                }
+            }
+
             _ = ApplyRecorderReadinessAsync(settings, cancellationToken);
             _ = RecoverPendingRecordingsAsync(settings.OutputFolder, cancellationToken);
             SetStatus("Настройки сохранены.");
@@ -359,6 +372,11 @@ public partial class App : System.Windows.Application
                 _events = events;
             }
 
+            if (_calendarEventCacheService is not null)
+            {
+                await _calendarEventCacheService.SaveAsync(_settings, events, cancellationToken);
+            }
+
             SetStatus($"Календарь обновлён. Событий: {events.Count}.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -366,12 +384,46 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            SetStatus($"Ошибка календаря: {ex.Message}");
+            SetStatus($"Ошибка календаря: {CalendarSyncService.FormatDownloadError(ex)}");
         }
         finally
         {
             _calendarRefreshGate.Release();
         }
+    }
+
+    private async Task LoadCachedCalendarEventsAsync(AppSettings settings, CancellationToken cancellationToken)
+    {
+        if (_calendarEventCacheService is null || string.IsNullOrWhiteSpace(settings.CalendarUrl))
+        {
+            return;
+        }
+
+        try
+        {
+            var cachedEvents = await _calendarEventCacheService.LoadAsync(settings, cancellationToken);
+            if (cachedEvents.Count == 0)
+            {
+                return;
+            }
+
+            lock (_eventsGate)
+            {
+                _events = cachedEvents;
+            }
+
+            SetStatus($"Календарь загружен из кэша. Событий: {cachedEvents.Count}.");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private static bool SameCalendarCacheSettings(AppSettings left, AppSettings right)
+    {
+        return string.Equals(left.CalendarUrl, right.CalendarUrl, StringComparison.Ordinal)
+            && left.RecordingMode == right.RecordingMode
+            && string.Equals(left.EventTag ?? "", right.EventTag ?? "", StringComparison.Ordinal);
     }
 
     private async Task RunCalendarRefreshLoopAsync(CancellationToken cancellationToken)
@@ -667,6 +719,7 @@ public partial class App : System.Windows.Application
         _modelManager = new ModelManager(GetAppDataPath("Models"));
         _modelDownloadService = new ModelDownloadService(_httpClient, GetAppDataPath("Temp", "Downloads"));
         _modelInstallService = new ModelInstallService(_modelManager);
+        _workerInstallService = new WorkerInstallService(GetAppDataPath("Workers"));
         _transcriptionJobRepository = new TranscriptionJobRepository(GetAppDataPath("transcription-jobs.json"));
 
         var pipeline = new CurrentSettingsTranscriptionPipeline(
@@ -711,7 +764,7 @@ public partial class App : System.Windows.Application
         var models = new List<ModelListItemViewModel>();
         foreach (var model in _modelCatalog!.GetByType(type))
         {
-            var status = await _modelManager!.GetStatusAsync(model, cancellationToken);
+            var status = await GetModelReadyStatusAsync(model, cancellationToken);
             models.Add(new ModelListItemViewModel(model.Id, model.DisplayName, model.Type, status.ToString()));
         }
 
@@ -725,6 +778,7 @@ public partial class App : System.Windows.Application
             || _modelCatalog is null
             || _modelDownloadService is null
             || _modelInstallService is null
+            || _workerInstallService is null
             || _modelManager is null)
         {
             return;
@@ -745,7 +799,7 @@ public partial class App : System.Windows.Application
         }
 
         var asrModel = _modelCatalog.GetRequired(transcriptionSettings.SelectedAsrModelId);
-        var asrStatus = await _modelManager.GetStatusAsync(asrModel, cancellationToken);
+        var asrStatus = await GetModelReadyStatusAsync(asrModel, cancellationToken);
         ModelCatalogEntry? diarizationModel = null;
         ModelInstallStatus? diarizationStatus = null;
 
@@ -753,7 +807,7 @@ public partial class App : System.Windows.Application
             && !string.IsNullOrWhiteSpace(transcriptionSettings.SelectedDiarizationModelId))
         {
             diarizationModel = _modelCatalog.GetRequired(transcriptionSettings.SelectedDiarizationModelId);
-            diarizationStatus = await _modelManager.GetStatusAsync(diarizationModel, cancellationToken);
+            diarizationStatus = await GetModelReadyStatusAsync(diarizationModel, cancellationToken);
         }
 
         return ModelDownloadPlan.Create(
@@ -774,7 +828,10 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        if (_modelDownloadService is null || _modelInstallService is null || _modelManager is null)
+        if (_modelDownloadService is null
+            || _modelInstallService is null
+            || _workerInstallService is null
+            || _modelManager is null)
         {
             return;
         }
@@ -862,8 +919,8 @@ public partial class App : System.Windows.Application
 
             var asrModel = _modelCatalog.GetRequired(AutorecordDefaults.AsrModelId);
             var diarizationModel = _modelCatalog.GetRequired(AutorecordDefaults.DiarizationModelId);
-            var asrMissing = await _modelManager.GetStatusAsync(asrModel, cancellationToken) != ModelInstallStatus.Installed;
-            var diarizationMissing = await _modelManager.GetStatusAsync(diarizationModel, cancellationToken) != ModelInstallStatus.Installed;
+            var asrMissing = await GetModelReadyStatusAsync(asrModel, cancellationToken) != ModelInstallStatus.Installed;
+            var diarizationMissing = await GetModelReadyStatusAsync(diarizationModel, cancellationToken) != ModelInstallStatus.Installed;
             if (!asrMissing && !diarizationMissing)
             {
                 return;
@@ -929,6 +986,14 @@ public partial class App : System.Windows.Application
         List<string> tempPaths,
         CancellationToken cancellationToken)
     {
+        await DownloadAndInstallWorkerAsync(model, progress, tempPaths, cancellationToken);
+
+        var currentModelStatus = await _modelManager!.GetStatusAsync(model, cancellationToken);
+        if (currentModelStatus == ModelInstallStatus.Installed)
+        {
+            return;
+        }
+
         SetStatus($"Скачивание модели: {model.DisplayName}");
         var artifacts = await DownloadModelArtifactsAsync(model, progress, tempPaths, cancellationToken);
         SetStatus($"Установка модели: {model.DisplayName}");
@@ -937,6 +1002,36 @@ public partial class App : System.Windows.Application
         if (status != ModelInstallStatus.Installed)
         {
             throw new InvalidOperationException($"Model validation returned status '{status}'.");
+        }
+    }
+
+    private async Task DownloadAndInstallWorkerAsync(
+        ModelCatalogEntry model,
+        IProgress<ModelDownloadProgress> progress,
+        List<string> tempPaths,
+        CancellationToken cancellationToken)
+    {
+        var worker = model.Download.Worker;
+        if (worker is null || _workerInstallService!.IsInstalled(worker))
+        {
+            return;
+        }
+
+        SetStatus($"Скачивание компонента модели: {model.DisplayName}");
+        SetModelDownloadStatus($"Скачивание компонента модели: {model.DisplayName}");
+        var tempPath = await _modelDownloadService!.DownloadFileAsync(
+            worker.Url,
+            $"{model.Id}-worker",
+            progress,
+            cancellationToken);
+        tempPaths.Add(tempPath);
+
+        SetStatus($"Установка компонента модели: {model.DisplayName}");
+        SetModelDownloadStatus($"Установка компонента модели: {model.DisplayName}");
+        await _workerInstallService.InstallAsync(worker, tempPath, cancellationToken);
+        if (!_workerInstallService.IsInstalled(worker))
+        {
+            throw new InvalidOperationException($"Worker validation failed for model '{model.Id}'.");
         }
     }
 
@@ -1155,7 +1250,7 @@ public partial class App : System.Windows.Application
             var statuses = new List<string>();
             foreach (var model in models)
             {
-                var status = await _modelManager.GetStatusAsync(model, cancellationToken);
+                var status = await GetModelReadyStatusAsync(model, cancellationToken);
                 statuses.Add($"{model.DisplayName}: {status}");
             }
 
@@ -1451,13 +1546,37 @@ public partial class App : System.Windows.Application
         try
         {
             var model = _modelCatalog.GetRequired(modelId);
-            var status = await _modelManager.GetStatusAsync(model, cancellationToken);
+            var status = await GetModelReadyStatusAsync(model, cancellationToken);
             return status == ModelInstallStatus.Installed;
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             return false;
         }
+    }
+
+    private async Task<ModelInstallStatus> GetModelReadyStatusAsync(
+        ModelCatalogEntry model,
+        CancellationToken cancellationToken)
+    {
+        if (_modelManager is null)
+        {
+            return ModelInstallStatus.NotInstalled;
+        }
+
+        var status = await _modelManager.GetStatusAsync(model, cancellationToken);
+        if (status != ModelInstallStatus.Installed)
+        {
+            return status;
+        }
+
+        var worker = model.Download.Worker;
+        if (worker is not null && !(_workerInstallService?.IsInstalled(worker) ?? false))
+        {
+            return ModelInstallStatus.NotInstalled;
+        }
+
+        return ModelInstallStatus.Installed;
     }
 
     private void ShowTranscriptionModelRequiredDialog()
